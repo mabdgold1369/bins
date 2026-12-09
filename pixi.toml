@@ -1,0 +1,13 @@
+[workspace]
+authors = ["mabdgold1369 <mabdgold1369@gmail.com>"]
+channels = ["conda-forge"]
+name = "bins"
+platforms = ["linux-64"]
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+r-base = ">=4.5,<4.6.0a0"
+r-duckdb = ">=1.5.5,<2"
+r-dbi = ">=1.4.0,<2"
