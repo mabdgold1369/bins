@@ -1,0 +1,89 @@
+---
+title: "An Analysis of Bins"
+author: "Muhammad Abdurrahman"
+format: 
+    html:
+        toc: true
+        toc-depth: 2
+        embedded-resources: true
+---
+## Introduction
+Waste management sits at the heart of urban planning and environmental sustainability. In particular, non recyclable general waste is a major concern, constituting a significant portion of municipal bin waste. According to *Wheelie Bins Solutions*, and cross-corroborated by *gov.uk*, approximately **56.2%** of annual household waste in the UK is non recyclable general waste. 
+
+This report is aimed at analyzing efficient use of bin collection sites. It examines one particular collection site at an apartment complex in Sheffield, UK, across 4 observations over a 1 week period. The core research questions are:
+
+- Do the bins at this collection site fill up to capacity, and if so, how quickly?
+
+- For bins that do fill up, do they overflow, despite other bins being available at the site?
+
+- How does site design impact the efficiency of bin usage and collection?
+
+## Methodology
+
+For the purposes of this report, the term "bin" will refer to a standard 1100L euro bin, which is the most common type of bin used in the UK for general waste collection. Bin bag volume is estimated from the measurements taken of 1 standard bin bag, and is calculated as an ellipsoid. For reference, the volume of an ellipsoid is given by the formula:
+
+$$V = \frac{4}{3} \pi abc$$
+
+The values collected are a total height of 60cm, a shortest width of 33cm, and a longest width of 38cm. Waist circumference is measured at 112cm, and vertical circumference is measured at 150cm. Translated for the formula in cm, this gives values of a = 30, b = 16.5, and c = 19. The volume of a standard bin bag is therefore calculated as:
+$$V = \frac{4}{3} \pi (30)(16.5)(19) \approx 39,000 cm^3 \approx 39 L$$
+
+The advertised volume of a standard bin bag is 50L, but this is often an overestimation and tied volume can be around 39L, which validates the use of this calculation for the purposes of this report.
+
+```{r}
+#| echo: false
+#| output: false
+library(duckdb)
+library(DBI)
+
+con <- dbConnect(duckdb(), dbdir = "bins.duckdb", read_only = TRUE)
+df <- dbGetQuery(
+  con,
+  "SELECT visit_id, bin_id, visit_date, days_elapsed, UPPER(TRIM(zone)) AS position, fill_pct AS fill_percent, overflow_bags FROM bin_report"
+)
+
+df1 <- dbGetQuery(
+  con,
+  "SELECT visit_id, bin_id, visit_date, days_elapsed, UPPER(TRIM(zone)) AS position, fill_pct AS fill_percent, overflow_bags FROM bin_report WHERE cycle_id = 1"
+)
+dbDisconnect(con, shutdown = TRUE)
+```
+
+```{r}
+#| code-fold: true
+#| label: tbl-bin-data
+
+knitr::kable(df, caption = "Bin Data")
+
+```
+
+As shown in @tbl-bin-data, the data collected from the bin collection site includes the date and time of observation, the number of bags in each bin, and whether or not the bin was overflowing. The data was collected over a 1 week period, with observations made at 3 day intervals until the final observation on day 7, which was collection day. The data was collected from 8 bins at the site. 
+
+![Diagram of Bin Site](bin_diagram.drawio.svg){#fig-bin-diagram} 
+
+
+A diagram above represented as Figure 1 shows the layout of the bin collection site, with general waste bins labelled B1-B8. The bins are arranged from the right side to around the top left side. The diagram shows visibility from the door using a semi-circle, and this cone of visibility indicates which bins can at a glance be seen from the door and by extension which are most likely to be used first. As can be seen, bins B1, B2, and B4 are most visible, B3 and B5 are partially visible, and B6, B7, and B8 are not visible at all. This is important to note as it may impact the efficiency of bin usage and collection.
+
+## Analysis and Conclusions
+```{r}
+#| code-fold: true
+#| label: linear regression analysis
+model <- lm(fill_percent ~ position + days_elapsed, data = df1)
+
+summary(model)
+```
+```{r}
+#| code-fold: true
+#| label: visualization
+library(ggplot2)
+ggplot(df1, aes(x = days_elapsed, y = fill_percent, color = position)) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  labs(
+    title = "Bin Fill Percentage Over Time",
+    x = "Days Elapsed",
+    y = "Fill Percentage"
+  )
+```
+As can be seen, there is a considerable gap in the fill percentage between the bins that are identified as most visible from the front (and marked as 'FRONT') compared to those that are partially or not visible at all (and marked as 'BACK'). By day 6 the FRONT bins are at 100% capacity, and overflow bags are present in some of the FRONT bins despite the BACK bins being below capacity.
+
+The results are not wholly conclusive at this stage. The methodology used had limits. Namely, as this observation occurred over the course of a week, a pattern cannot be determined. Additionally, only two segments of bins were used, FRONT and BACK, in future a MIDDLE category could also be added to address bins that were partially visible and partially used. Furthermore the hypothesis of the FRONT bins being used more frequently isn't conclusive seeing as the data shows that B3 did eventually reach similar capacity to B4. It is the opinion of the author however that ease of access to the general waste bins should take priority over the recycling bins as the latter is used less frequently and the former has a potential issue with overflowing bags. Do be advised this report is a work in progress and further changes may be made in future.
